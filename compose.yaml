@@ -1,0 +1,49 @@
+services:
+  db:
+    image: postgis/postgis:16-3.5
+    environment:
+      POSTGRES_DB: air
+      POSTGRES_USER: air
+      POSTGRES_PASSWORD: ${AIR_DB_PASSWORD:-local-dev-only}
+    volumes:
+      - pg:/var/lib/postgresql/data
+      - ./db/001_init.sql:/docker-entrypoint-initdb.d/001_init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U air -d air"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+  app:
+    build: .
+    image: beijing-air:local
+    environment: &env
+      DATABASE_URL: postgresql://air:${AIR_DB_PASSWORD:-local-dev-only}@db/air
+      AIR_ADMIN_TOKEN: ${AIR_ADMIN_TOKEN:-}
+      AIR_FEED_URL: ${AIR_FEED_URL:-}
+      AIR_FEED_TOKEN: ${AIR_FEED_TOKEN:-}
+      AIR_FEED_NAME: ${AIR_FEED_NAME:-}
+    volumes: &data
+      - air:/app/data
+    depends_on:
+      db:
+        condition: service_healthy
+  collector:
+    profiles: ["online"]
+    image: beijing-air:local
+    command: ["python", "online.py"]
+    environment: *env
+    volumes: *data
+    depends_on:
+      app:
+        condition: service_started
+  proxy:
+    image: nginx:1.28-alpine
+    ports:
+      - "127.0.0.1:8765:80"
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on: [app]
+volumes:
+  pg:
+  air:
+

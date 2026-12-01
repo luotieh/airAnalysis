@@ -1,0 +1,9 @@
+__pycache__/
+web/node_modules/
+web/dist/
+.env
+data/jobs/
+data/imports/
+data/online-status.json
+*.log
+
